@@ -59,21 +59,24 @@ function label(d){
   if(!d||d.err)return['確認できません','ng'];
   var s=d.st&&d.st.status;
   if(s==='ready')return['使えます','ready'];
-  if(s==='starting')return['起動中','starting'];
+  if(s==='starting'){var m=Math.floor(sAge(d.st)/60);return[isStale(d)?'GPU待ち '+m+'分':'起動中 '+m+'分',isStale(d)?'ng':'starting']}
   return['停止中','stopped'];
 }
+function sAge(st){return st&&st.since?Math.max(0,Date.now()/1000-st.since):0}
+var STALE=240; // starting longer than this = probably waiting for a GPU that Modal has not given
+function isStale(d){return !!(d&&d.st&&d.st.status==='starting'&&sAge(d.st)>STALE)}
 function leftOf(ws){var d=data[ws];return d&&d.use&&typeof d.use.left==='number'?d.use.left:null}
 function pickBest(){
   var names=all(),ready=null,starting=null,best=null;
   names.forEach(function(w){
     var d=data[w];if(!d||d.err||!d.st)return;
     if(d.st.status==='ready'&&!ready)ready=w;
-    else if(d.st.status==='starting'&&!starting)starting=w;
+    else if(d.st.status==='starting'&&!isStale(d)&&!starting)starting=w;
   });
   if(ready)return{ws:ready,why:'動いています'};
   if(starting)return{ws:starting,why:'起動中です'};
   names.forEach(function(w){
-    var d=data[w];if(!d||d.err)return;
+    var d=data[w];if(!d||d.err||isStale(d))return;
     var l=leftOf(w);if(l!=null&&l<MIN_LEFT)return;
     if(!best||(l!=null&&(leftOf(best)==null||l>leftOf(best))))best=w;
   });
@@ -88,6 +91,7 @@ function render(){
     if(d.use){info+='残り 約$'+(left!=null?left.toFixed(2):'?')+'（約'+(d.use.hours_left!=null?d.use.hours_left:'?')+'時間分）';}
     else if(!d.err)info+='残り金額を確認中…';
     if(st.status==='ready')info+=(info?' / ':'')+'自動停止まで 約'+Math.ceil((st.idle_left||0)/60)+'分'+(st.busy?'（作業中）':'');
+    if(isStale(d))info+=' / GPUが割り当てられていません。「停止」で取り消して、別のアカウントを試してください。';
     if(d.err)info='このアカウントに h3_modal.py がデプロイされていないか、つながりません。';
     h+='<div class="card'+(best&&best.ws===ws?' best':'')+'" data-ws="'+esc(ws)+'">'
       +'<div class="name">'+esc(ws)+'<span class="st s-'+L[1]+'">'+L[0]+'</span>'+(best&&best.ws===ws?' <span class="small">← 自動で選ばれる</span>':'')+'</div>'
@@ -123,7 +127,7 @@ function openWs(ws){location.href=base(ws)+'/h3-mobile/'}
 $('auto').onclick=function(){
   var b=$('auto');b.disabled=true;
   var p=pickBest();
-  if(!p){msg('使えるアカウントがありません（残りが少ないか、つながりません）。');b.disabled=false;return}
+  if(!p){msg('使えるアカウントがありません（残りが少ない、GPU待ちで止まっている、またはつながりません）。止まっているものは「停止」で取り消してください。');b.disabled=false;return}
   msg(p.ws+' を使います（'+p.why+'）');
   var s=data[p.ws].st&&data[p.ws].st.status;
   var go=(s==='ready')?Promise.resolve(true):(s==='starting'?Promise.resolve():startWs(p.ws)).then(function(){return waitReady(p.ws,60)});
@@ -140,7 +144,7 @@ $('list').onclick=function(e){
   if(a==='start')startWs(ws).then(function(){return waitReady(ws,60)}).then(function(ok){msg(ok?ws+' が使えます。':ws+' が起動しませんでした。')});
   else if(a==='open')openWs(ws);
   else if(a==='copy'){var u=base(ws)+'/';try{navigator.clipboard.writeText(u);msg('URLをコピーしました: '+u)}catch(x){msg(u)}}
-  else if(a==='stop'){if(confirm(ws+' を止めますか？（作業中のものがあれば消えます）'))j(base(ws)+'/h3modal/stop',{method:'POST'}).then(function(){msg(ws+' に停止を送りました。');return refreshStatus(ws)}).then(render)}
+  else if(a==='stop'){if(confirm(ws+' を止めますか？（作業中のものがあれば消えます）'))j(base(ws)+'/h3modal/stop',{method:'POST'}).then(function(){return refreshStatus(ws)}).then(function(){render();var s=data[ws].st&&data[ws].st.status;msg(s==='stopped'?ws+' を停止しました。':ws+' に停止を送りましたが、まだ止まっていません（古い版の可能性）。Modalの管理画面で gpu_server の待機中の呼び出しを Cancel してください。')}).catch(function(){msg(ws+' に停止を送れませんでした。')})}
 };
 $('addbtn').onclick=function(){
   var v=$('addname').value.trim().toLowerCase();
@@ -155,6 +159,6 @@ $('removeRow').onclick=function(e){
 };
 render();
 refreshAll().then(usageAll);
-setInterval(function(){refreshAll()},15000);
+setInterval(function(){refreshAll()},15000);setInterval(render,30000);
 })();
 </script></body></html>
