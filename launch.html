@@ -22,6 +22,7 @@ input{font:inherit;padding:9px;border-radius:8px;border:1px solid #444;backgroun
 <h1>Modal 起動ページ</h1>
 <button class="sec" id="check" style="width:100%;margin:0 0 8px">状態を確認（全アカウント）</button>
 <button class="main" id="auto">自動で選んで起動して開く</button>
+<div id="active"></div>
 <div id="msg"></div>
 <div id="list"></div>
 <div class="card">
@@ -39,6 +40,8 @@ var KEY='h3LaunchExtra';
 function extra(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return[]}}
 function saveExtra(a){try{localStorage.setItem(KEY,JSON.stringify(a))}catch(e){}}
 function all(){var a=DEFAULTS.slice();extra().forEach(function(n){if(a.indexOf(n)<0)a.push(n)});return a}
+function getActive(){try{return localStorage.getItem('h3LaunchActive')||''}catch(e){return''}}
+function setActive(w){try{if(w)localStorage.setItem('h3LaunchActive',w);else localStorage.removeItem('h3LaunchActive')}catch(e){}}
 function base(ws){return 'https://'+ws+'--h3-modal-web.us-east.modal.run'}
 var data={};  // ws -> {st:{...}|null, use:{...}|null, err:bool}
 var MIN_LEFT=0.5;
@@ -99,13 +102,16 @@ function render(){
     h+='<div class="card'+(best&&best.ws===ws?' best':'')+'" data-ws="'+esc(ws)+'">'
       +'<div class="name">'+esc(ws)+'<span class="st s-'+L[1]+'">'+L[0]+'</span>'+(best&&best.ws===ws?' <span class="small">← 自動で選ばれる</span>':'')+'</div>'
       +'<div class="row">'+esc(info)+'</div>'
+      +'<button data-a="check1">確認（残り金額）</button>'
       +'<button data-a="start"'+((st.status==='ready'||st.status==='starting'||d.err)?' disabled':'')+'>起動</button>'
-      +'<button data-a="open"'+(st.status==='ready'?'':' disabled')+'>開く</button>'
+      +'<button data-a="open"'+((st.status==='ready'||(!d.st&&getActive()===ws))?'':' disabled')+'>開く</button>'
       +'<button data-a="copy">URLをコピー</button>'
-      +'<button data-a="stop"'+(st.status==='ready'||st.status==='starting'?'':' disabled')+'>停止</button>'
+      +'<button data-a="stop"'+((d.st&&st.status==='stopped')?' disabled':'')+'>停止</button>'
       +'</div>';
   });
   $('list').innerHTML=h;
+  var ac=getActive();
+  $('active').innerHTML=ac?('<div class="card best"><div class="name">前回起動したのは '+esc(ac)+'</div><div class="row small">他のアカウントは確認しません。このアカウントだけに送ります。</div><button data-a="open" data-w="'+esc(ac)+'">開く</button><button data-a="stop" data-w="'+esc(ac)+'">停止</button></div>'):'';
   var ex=extra();
   $('removeRow').innerHTML=ex.length?('追加したもの: '+ex.map(function(n){return esc(n)+' <a href="#" data-rm="'+esc(n)+'" style="color:#f99">削除</a>'}).join(' / ')):'';
 }
@@ -114,6 +120,7 @@ function refreshAll(){
 }
 function usageAll(){all().forEach(function(w){refreshUsage(w).then(render)})}
 function startWs(ws){
+  setActive(ws);
   msg(ws+' を起動します…（GPUの準備に1〜2分かかります）');
   return j(base(ws)+'/h3modal/start',{method:'POST'}).then(function(){return refreshStatus(ws)}).then(render);
 }
@@ -126,7 +133,7 @@ function waitReady(ws,n){
     return new Promise(function(r){setTimeout(r,5000)}).then(function(){return waitReady(ws,n-1)});
   });
 }
-function openWs(ws){location.href=base(ws)+'/h3-mobile/'}
+function openWs(ws){setActive(ws);location.href=base(ws)+'/h3-mobile/'}
 $('check').onclick=function(){var c=$('check');c.disabled=true;msg('確認しています…');checkAll().then(function(){c.disabled=false;msg('確認しました。')})};
 function checkAll(){return Promise.all(all().map(function(w){return Promise.all([refreshStatus(w),refreshUsage(w)])})).then(render)}
 $('auto').onclick=function(){
@@ -144,14 +151,15 @@ $('auto').onclick=function(){
   });
   });
 };
-$('list').onclick=function(e){
+$('active').onclick=$('list').onclick=function(e){
   var t=e.target;if(t.tagName!=='BUTTON')return;
-  var card=t.closest('.card');var ws=card&&card.getAttribute('data-ws');var a=t.getAttribute('data-a');
+  var card=t.closest('.card');var ws=t.getAttribute('data-w')||(card&&card.getAttribute('data-ws'));var a=t.getAttribute('data-a');
   if(!ws)return;
+  if(a==='check1'){t.disabled=true;msg(ws+' を確認しています…');Promise.all([refreshStatus(ws),refreshUsage(ws)]).then(function(){render();msg(ws+' を確認しました。')});return}
   if(a==='start')startWs(ws).then(function(){return waitReady(ws,60)}).then(function(ok){msg(ok?ws+' が使えます。':ws+' が起動しませんでした。')});
   else if(a==='open')openWs(ws);
   else if(a==='copy'){var u=base(ws)+'/';try{navigator.clipboard.writeText(u);msg('URLをコピーしました: '+u)}catch(x){msg(u)}}
-  else if(a==='stop'){if(confirm(ws+' を止めますか？（作業中のものがあれば消えます）'))j(base(ws)+'/h3modal/stop',{method:'POST'}).then(function(){return refreshStatus(ws)}).then(function(){render();var s=data[ws].st&&data[ws].st.status;msg(s==='stopped'?ws+' を停止しました。':ws+' に停止を送りましたが、まだ止まっていません（古い版の可能性）。Modalの管理画面で gpu_server の待機中の呼び出しを Cancel してください。')}).catch(function(){msg(ws+' に停止を送れませんでした。')})}
+  else if(a==='stop'){if(confirm(ws+' を止めますか？（作業中のものがあれば消えます）'))j(base(ws)+'/h3modal/stop',{method:'POST'}).then(function(){return refreshStatus(ws)}).then(function(){render();var s=data[ws].st&&data[ws].st.status;if(s==='stopped'&&getActive()===ws){setActive('');render()}msg(s==='stopped'?ws+' を停止しました。':ws+' に停止を送りましたが、まだ止まっていません（古い版の可能性）。Modalの管理画面で gpu_server の待機中の呼び出しを Cancel してください。')}).catch(function(){msg(ws+' に停止を送れませんでした。')})}
 };
 $('addbtn').onclick=function(){
   var v=$('addname').value.trim().toLowerCase();
