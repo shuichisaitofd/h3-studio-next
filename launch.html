@@ -20,6 +20,7 @@ input{font:inherit;padding:9px;border-radius:8px;border:1px solid #444;backgroun
 #msg{margin:10px 0;min-height:22px;color:#9cf}
 </style></head><body>
 <h1>Modal 起動ページ</h1>
+<button class="sec" id="check" style="width:100%;margin:0 0 8px">状態を確認（全アカウント）</button>
 <button class="main" id="auto">自動で選んで起動して開く</button>
 <div id="msg"></div>
 <div id="list"></div>
@@ -56,7 +57,8 @@ function refreshUsage(ws){
   return j(base(ws)+'/h3modal/usage').then(function(u){data[ws]=data[ws]||{};data[ws].use=u}).catch(function(){});
 }
 function label(d){
-  if(!d||d.err)return['確認できません','ng'];
+  if(!d)return['未確認','stopped'];
+  if(d.err)return['確認できません','ng'];
   var s=d.st&&d.st.status;
   if(s==='ready')return['使えます','ready'];
   if(s==='starting'){var m=Math.floor(sAge(d.st)/60);return[isStale(d)?'GPU待ち '+m+'分':'起動中 '+m+'分',isStale(d)?'ng':'starting']}
@@ -89,7 +91,8 @@ function render(){
     var left=leftOf(ws);
     var info='';
     if(d.use){info+='残り 約$'+(left!=null?left.toFixed(2):'?')+'（約'+(d.use.hours_left!=null?d.use.hours_left:'?')+'時間分）';}
-    else if(!d.err)info+='残り金額を確認中…';
+    else if(!d.err&&d.st)info+='残り金額を確認中…';
+    else if(!d.st&&!d.err)info+='「状態を確認」を押すと表示されます。';
     if(st.status==='ready')info+=(info?' / ':'')+'自動停止まで 約'+Math.ceil((st.idle_left||0)/60)+'分'+(st.busy?'（作業中）':'');
     if(isStale(d))info+=' / GPUが割り当てられていません。「停止」で取り消して、別のアカウントを試してください。';
     if(d.err)info='このアカウントに h3_modal.py がデプロイされていないか、つながりません。';
@@ -124,8 +127,11 @@ function waitReady(ws,n){
   });
 }
 function openWs(ws){location.href=base(ws)+'/h3-mobile/'}
+$('check').onclick=function(){var c=$('check');c.disabled=true;msg('確認しています…');checkAll().then(function(){c.disabled=false;msg('確認しました。')})};
+function checkAll(){return Promise.all(all().map(function(w){return Promise.all([refreshStatus(w),refreshUsage(w)])})).then(render)}
 $('auto').onclick=function(){
-  var b=$('auto');b.disabled=true;
+  var b=$('auto');b.disabled=true;msg('確認しています…');
+  checkAll().then(function(){
   var p=pickBest();
   if(!p){msg('使えるアカウントがありません（残りが少ない、GPU待ちで止まっている、またはつながりません）。止まっているものは「停止」で取り消してください。');b.disabled=false;return}
   msg(p.ws+' を使います（'+p.why+'）');
@@ -135,6 +141,7 @@ $('auto').onclick=function(){
     b.disabled=false;
     if(ok){msg(p.ws+' が使えます。開きます。');openWs(p.ws)}
     else msg(p.ws+' が起動しませんでした。もう一度押すか、別のアカウントを手動で起動してください。');
+  });
   });
 };
 $('list').onclick=function(e){
@@ -158,7 +165,7 @@ $('removeRow').onclick=function(e){
   saveExtra(extra().filter(function(x){return x!==n}));delete data[n];render();
 };
 render();
-refreshAll().then(usageAll);
-setInterval(function(){refreshAll()},15000);setInterval(render,30000);
+// no automatic polling: every check wakes the Modal web containers (small cost), so it only runs on a button press
+setInterval(render,30000);
 })();
 </script></body></html>
