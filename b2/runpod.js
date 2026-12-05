@@ -47,6 +47,19 @@
   var card, msgEl, listEl, btn, sel, timer = null;
   function msg(t) { if (msgEl) msgEl.textContent = t; }
 
+  function tellPod(url) {
+    // give the Pod the ntfy topic once, so it can say "ready" when the model and LoRAs are all in
+    var topic = '';
+    try { topic = localStorage.getItem(NTFY_KEY) || ''; } catch (e) {}
+    if (!topic) return;
+    var n = 0;
+    (function go() {
+      fetch(url + '/h3-mobile/api/notify', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ topic: topic }), cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (d) { if (!d || !d.ok) throw new Error('x'); })
+        .catch(function () { if (++n < 40) setTimeout(go, 8000); });
+    })();
+  }
   function registerPod(p) {
     if (typeof getPods !== 'function' || typeof savePods !== 'function') return;
     var pods = getPods();
@@ -57,6 +70,7 @@
       pods.push(have);
       savePods(pods);
     }
+    tellPod(url);
     if (typeof setActivePod === 'function') setActivePod(have.id);
     if (typeof renderPods === 'function') renderPods();
     if (typeof reconnectPod === 'function') reconnectPod();
