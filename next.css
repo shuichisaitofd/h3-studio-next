@@ -218,3 +218,12 @@ html body #vedaPanel .vbar>div{height:100%;background:linear-gradient(90deg,#1fb
 html body .h3-lora-qrow .nx-desc{grid-column:1/-1;font-size:10px;line-height:1.35;color:var(--ink-3,#8b8b95);margin-top:-4px;padding-right:14px;-webkit-user-select:none;user-select:none}
 html body .h3-lora-qrow.nx-eros{border-left:3px solid #6ea8ff}
 html body .h3-lora-qrow .nx-tag{display:inline-block;font-size:9px;font-weight:700;color:#0a0a0b;background:#6ea8ff;border-radius:6px;padding:0 5px;margin-right:5px;vertical-align:1px}
+/* 1列/2列 切替 + info */
+html[data-nx-cols="2"] body .h3-lora-quick{grid-template-columns:repeat(2,minmax(0,1fr))}
+html[data-nx-cols="2"] body .h3-lora-qrow .nx-desc{display:none}
+html[data-nx-cols="2"] body .h3-lora-qname{padding-right:40px}
+html body .h3-lora-qrow .nx-info{display:none}
+html[data-nx-cols="2"] body .h3-lora-qrow .nx-info{display:flex;position:absolute;top:8px;right:26px;width:18px;height:18px;padding:0;align-items:center;justify-content:center;border-radius:50%;border:1px solid var(--line-3,#555);background:var(--fill-2,#222);color:var(--ink-2,#ccc);font-size:11px;font-style:italic;font-family:serif;font-weight:700;line-height:1}
+html body .nx-colbtn{padding:6px 12px;font-size:12px;min-width:0;margin-left:8px}
+html body .nx-pop{position:fixed;z-index:9999;max-width:240px;background:#1d1d22;color:#eee;border:1px solid var(--accent,#ff5a1f);border-radius:12px;padding:9px 11px;font-size:12px;line-height:1.45;box-shadow:0 12px 30px -8px rgba(0,0,0,.9)}
+html body .nx-pop b{display:block;font-size:12px;margin-bottom:3px}
