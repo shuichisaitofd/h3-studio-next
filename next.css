@@ -161,7 +161,7 @@ html body .h3-lora-errbox{background:var(--bad-soft);border:1px solid var(--bad-
 
 /* LoRA quick list on 作成 / 一括: two columns, full names (up to 2 lines).
    ↑↓ buttons are hidden; order is changed by long-press + drag (next.js). */
-html body .h3-lora-quick{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+html body .h3-lora-quick{grid-template-columns:1fr;gap:8px;margin-top:10px}
 html body .h3-lora-qrow{position:relative;grid-template-columns:52px minmax(0,1fr);grid-template-rows:1fr auto;gap:8px 6px;align-items:center;padding:10px;border:1px solid var(--line);border-top:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.025);transition:border-color .15s,background .15s,box-shadow .15s;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html body .h3-lora-qrow::after{content:"";position:absolute;top:10px;right:9px;width:10px;height:14px;opacity:.35;background:radial-gradient(circle,var(--ink) 1.2px,transparent 1.6px) 0 0/5px 5px;pointer-events:none}
 html body .h3-lora-qrow:has(.h3-lora-toggle.active){border-color:var(--accent-line);background:linear-gradient(180deg,rgba(255,90,31,.10),rgba(255,90,31,.03))}
@@ -173,7 +173,7 @@ html body .h3-lora-qrow.nx-lift{z-index:20;pointer-events:none;border-color:var(
 html body .h3-lora-qrow.nx-target{border-color:var(--accent);border-style:dashed;background:rgba(255,90,31,.08)}
 html body .h3-lora-quick.nx-dragging .h3-lora-qrow:not(.nx-lift):not(.nx-target){opacity:.55}
 html body .h3-lora-quick-hint{margin-top:8px}
-@media(max-width:340px){html body .h3-lora-quick{grid-template-columns:1fr}}
+
 
 /* ---------- image library / prompt presets (injected) ---------- */
 html body .h3lib-modal,html body .h3preset-modal{background:rgba(0,0,0,.7);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
@@ -213,3 +213,8 @@ html body #erosPanel .bar>div{background:linear-gradient(90deg,var(--accent),var
 html body #vedaPanel .vsetup{border:1px solid var(--line-2);background:rgba(255,255,255,.025);border-radius:16px;padding:12px;margin:10px 0}
 html body #vedaPanel .vbar{height:8px;border-radius:999px;background:var(--fill-2);overflow:hidden;margin:9px 0 6px}
 html body #vedaPanel .vbar>div{height:100%;background:linear-gradient(90deg,#1fbf6a,#3ddc84);box-shadow:0 0 12px rgba(61,220,132,.6)}
+
+/* LoRA description (lora-desc.json) + Eros marker */
+html body .h3-lora-qrow .nx-desc{grid-column:1/-1;font-size:10px;line-height:1.35;color:var(--ink-3,#8b8b95);margin-top:-4px;padding-right:14px;-webkit-user-select:none;user-select:none}
+html body .h3-lora-qrow.nx-eros{border-left:3px solid #6ea8ff}
+html body .h3-lora-qrow .nx-tag{display:inline-block;font-size:9px;font-weight:700;color:#0a0a0b;background:#6ea8ff;border-radius:6px;padding:0 5px;margin-right:5px;vertical-align:1px}
