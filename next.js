@@ -129,3 +129,32 @@
   document.addEventListener('contextmenu', function (e) { if (drag || (e.target.closest && e.target.closest('.h3-lora-quick .h3-lora-qrow') && !e.target.closest('input'))) e.preventDefault(); });
   var n = 0; (function tryHints() { hints(); if (n++ < 40 && !(document.getElementById('h3LoraQuickHint') && document.getElementById('h3LoraBatchQuickHint'))) setTimeout(tryHints, 300); })();
 })();
+
+/* LoRA descriptions: lora-desc.json -> small text under each tile name (作成 / 一括) */
+(function () {
+  var DESC = null, busy = false;
+  function nk(s) { s = String(s || '').toLowerCase(); while (/\.safetensors$/.test(s)) s = s.slice(0, -12); return s.replace(/[^a-z0-9]/g, ''); }
+  function idMap() {
+    var m = {};
+    try { JSON.parse(localStorage.getItem('h3MobileLoraLibraryV1') || '[]').forEach(function (x) { m[x.id] = x; }); } catch (e) {}
+    return m;
+  }
+  function apply() {
+    if (!DESC || busy) return; busy = true;
+    try {
+      var map = idMap();
+      document.querySelectorAll('.h3-lora-quick .h3-lora-qrow').forEach(function (row) {
+        if (row.querySelector('.nx-desc')) return;
+        var it = map[row.dataset.loraId] || {};
+        var d = DESC[nk(it.filename)] || DESC[nk(it.originalFilename)] || DESC[nk(it.name)];
+        var el = document.createElement('div'); el.className = 'nx-desc';
+        if (d && d.e) { row.classList.add('nx-eros'); var t = document.createElement('span'); t.className = 'nx-tag'; t.textContent = 'Eros専用'; el.appendChild(t); }
+        el.appendChild(document.createTextNode(d ? d.d : '説明なし（未登録）'));
+        var nm = row.querySelector('.h3-lora-qname'); if (nm && nm.nextSibling) row.insertBefore(el, nm.nextSibling); else row.appendChild(el);
+      });
+    } finally { busy = false; }
+  }
+  fetch('https://shuichisaitofd.github.io/h3-studio-next/lora-desc.json?t=' + Math.floor(Date.now() / 600000))
+    .then(function (r) { return r.json(); }).then(function (j) { DESC = j.items || {}; apply(); }).catch(function () {});
+  new MutationObserver(function () { apply(); }).observe(document.body, { childList: true, subtree: true });
+})();
