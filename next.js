@@ -151,10 +151,44 @@
         if (d && d.e) { row.classList.add('nx-eros'); var t = document.createElement('span'); t.className = 'nx-tag'; t.textContent = 'Eros専用'; el.appendChild(t); }
         el.appendChild(document.createTextNode(d ? d.d : '説明なし（未登録）'));
         var nm = row.querySelector('.h3-lora-qname'); if (nm && nm.nextSibling) row.insertBefore(el, nm.nextSibling); else row.appendChild(el);
+        row.dataset.nxd = (d && d.e ? '【Eros専用】' : '') + (d ? d.d : '説明なし（未登録）');
+        var ib = document.createElement('button'); ib.type = 'button'; ib.className = 'nx-info'; ib.textContent = 'i'; ib.setAttribute('aria-label', '説明'); row.appendChild(ib);
       });
+      colBars();
     } finally { busy = false; }
   }
   fetch('https://shuichisaitofd.github.io/h3-studio-next/lora-desc.json?t=' + Math.floor(Date.now() / 600000))
     .then(function (r) { return r.json(); }).then(function (j) { DESC = j.items || {}; apply(); }).catch(function () {});
   new MutationObserver(function () { apply(); }).observe(document.body, { childList: true, subtree: true });
+  /* 1列/2列 切り替え + ⓘ ポップアップ */
+  var COLKEY = 'nxLoraCols';
+  function getCols() { try { return localStorage.getItem(COLKEY) === '2' ? '2' : '1'; } catch (e) { return '1'; } }
+  function setCols(v) { document.documentElement.setAttribute('data-nx-cols', v); try { localStorage.setItem(COLKEY, v); } catch (e) {} document.querySelectorAll('.nx-colbtn').forEach(function (b) { b.textContent = v === '2' ? '2列' : '1列'; }); }
+  function colBars() {
+    ['h3LoraQuickCard', 'h3LoraBatchQuickCard'].forEach(function (id) {
+      var card = document.getElementById(id); if (!card || card.querySelector('.nx-colbtn')) return;
+      var row = card.querySelector('.row'); if (!row) return;
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'secondary nx-colbtn'; b.textContent = getCols() === '2' ? '2列' : '1列';
+      b.onclick = function () { setCols(getCols() === '2' ? '1' : '2'); };
+      row.appendChild(b);
+    });
+  }
+  setCols(getCols());
+  var pop = null;
+  function closePop() { if (pop) { pop.remove(); pop = null; } }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.nx-info');
+    if (!b) { if (!(e.target.closest && e.target.closest('.nx-pop'))) closePop(); return; }
+    e.preventDefault(); e.stopPropagation();
+    var same = pop && pop.__b === b; closePop(); if (same) return;
+    var row = b.closest('.h3-lora-qrow'); var name = row.querySelector('.h3-lora-qname');
+    pop = document.createElement('div'); pop.className = 'nx-pop'; pop.__b = b;
+    var h = document.createElement('b'); h.textContent = name ? name.textContent : ''; pop.appendChild(h);
+    var p = document.createElement('div'); p.textContent = row.dataset.nxd || ''; pop.appendChild(p);
+    document.body.appendChild(pop);
+    var r = b.getBoundingClientRect(), w = pop.offsetWidth, x = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+    var y = r.bottom + 8; if (y + pop.offsetHeight > window.innerHeight - 8) y = Math.max(8, r.top - pop.offsetHeight - 8);
+    pop.style.left = x + 'px'; pop.style.top = y + 'px';
+  }, true);
+  window.addEventListener('scroll', closePop, { passive: true });
 })();
