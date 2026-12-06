@@ -32,8 +32,30 @@ window.__b2ready=new Promise(function(resolve){
    c.onerror=function(){fin();};
    c.onsuccess=function(){var cur=c.result;
      if(cur){m[cur.key]=cur.value;cur.continue();return;}
-     // b3 starts with its own empty project store. The b2 store is untouched.
-     delete m['__migrated'];mem=m;fin();};
+     // b3 keeps its own store. On the first open (b3 still blank) the b2 projects are COPIED in once. The b2 store is never changed.
+     delete m['__migrated'];
+     function blank(v){try{var a=JSON.parse(v);if(!Array.isArray(a))return true;return a.every(function(p){var im=p.images||{};return !p.prompt&&!Object.keys(im).some(function(z){return im[z];});});}catch(e){return true;}}
+     if(m['__seededFromB2']||(m['h3MobileProjects']&&!blank(m['h3MobileProjects']))){mem=m;fin();return;}
+     try{
+      var q2=indexedDB.open('h3-b2-store'),ok=false;
+      q2.onupgradeneeded=function(){try{q2.transaction.abort();}catch(e){}};
+      q2.onerror=function(){mem=m;fin();};
+      q2.onsuccess=function(){var d2=q2.result;
+       if(!d2.objectStoreNames.contains('kv')){d2.close();mem=m;fin();return;}
+       var m2={},c2=d2.transaction('kv').objectStore('kv').openCursor();
+       c2.onerror=function(){d2.close();mem=m;fin();};
+       c2.onsuccess=function(){var cu=c2.result;
+        if(cu){m2[cu.key]=cu.value;cu.continue();return;}
+        d2.close();
+        if(m2['h3MobileProjects']){
+         var t=db.transaction('kv','readwrite'),o=t.objectStore('kv');
+         Object.keys(m2).forEach(function(x){if(x==='__migrated')return;m[x]=m2[x];o.put(m2[x],x);});
+         m['__seededFromB2']='1';o.put('1','__seededFromB2');
+        }
+        mem=m;fin();};
+      };
+     }catch(e){mem=m;fin();}
+    };
   };
  }catch(e){fin();}
 });
