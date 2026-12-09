@@ -5,13 +5,15 @@
 <script>
 /* H3 Studio β2 (IndexedDB): project data lives in IndexedDB (big quota) instead of localStorage. The app scripts below are held back until the data is loaded. Falls back to a "studioB2." localStorage prefix if IndexedDB is unavailable. */
 (function(){
-var MAP={h3MobileProjects:1,h3MobileActiveProjectId:1,h3MobileProjectFavOnly:1};
+var MAP={h3MobileProjects:1,h3MobileActiveProjectId:1,h3MobileProjectFavOnly:1,h3MobilePods:1,h3MobileActivePodId:1};
+/* b3 has its OWN connection (Pod) list, separate from b2. Until the user changes it, it holds the three b3 Modal apps. */
+var B3PODS=[{id:'b3-modal-1',name:'モーダル（shu-saito25）',baseUrl:'https://shu-saito25--h3-modal-b3-web.us-east.modal.run'},{id:'b3-modal-2',name:'モーダル（saitopod25）',baseUrl:'https://saitopod25--h3-modal-b3-web.us-east.modal.run'},{id:'b3-modal-3',name:'モーダル（shuichisaitofd）',baseUrl:'https://shuichisaitofd--h3-modal-b3-web.us-east.modal.run'}];
 function pre(x){x=String(x);return !!MAP[x]||x.indexOf('h3next.')===0;}
 var P=Storage.prototype,g=P.getItem,s=P.setItem,r=P.removeItem,L=window.localStorage;
 var mem=null,db=null,failed=false;
 function k(o,x){return(o===L&&pre(x))?'studioB3.'+x:x;}
 function dput(key,val){try{var t=db.transaction('kv','readwrite');if(val===null)t.objectStore('kv').delete(key);else t.objectStore('kv').put(val,key);}catch(e){failed=true;}}
-P.getItem=function(x){if(mem&&this===L&&pre(x)){var v=mem[x];return v===undefined?null:v;}return g.call(this,k(this,x));};
+P.getItem=function(x){if(mem&&this===L&&pre(x)){var v=mem[x];if(v===undefined&&x==='h3MobilePods'){v=JSON.stringify(B3PODS);mem[x]=v;dput(x,v);}else if(v===undefined&&x==='h3MobileActivePodId'){v=B3PODS[0].id;mem[x]=v;dput(x,v);}return v===undefined?null:v;}return g.call(this,k(this,x));};
 P.setItem=function(x,v){if(mem&&this===L&&pre(x)){v=String(v);mem[x]=v;dput(x,v);return;}return s.call(this,k(this,x),v);};
 P.removeItem=function(x){if(mem&&this===L&&pre(x)){delete mem[x];dput(x,null);return;}return r.call(this,k(this,x));};
 function isDefault(v){try{var a=JSON.parse(v);if(!Array.isArray(a)||!a.length)return true;return a.every(function(p){return['案件A','案件B','案件C'].indexOf(p.name)>=0&&!p.prompt;});}catch(e){return true;}}
