@@ -64,7 +64,7 @@ function label(d){
   if(d.err)return['確認できません','ng'];
   var s=d.st&&d.st.status;
   if(s==='ready')return['使えます','ready'];
-  if(s==='starting'){var m=Math.floor(sAge(d.st)/60);return[isStale(d)?'GPU待ち '+m+'分':'起動中 '+m+'分',isStale(d)?'ng':'starting']}
+  if(s==='starting'){var a=Math.floor(sAge(d.st)),mm=Math.floor(a/60),ss=('0'+(a%60)).slice(-2);return[(isStale(d)?'GPU待ちが長い ':'GPU割り当て待ち・起動中 ')+mm+':'+ss,isStale(d)?'ng':'starting']}
   return['停止中','stopped'];
 }
 function sAge(st){return st&&st.since?Math.max(0,Date.now()/1000-st.since):0}
@@ -96,8 +96,9 @@ function render(){
     if(d.use){info+='残り 約$'+(left!=null?left.toFixed(2):'?')+'（約'+(d.use.hours_left!=null?d.use.hours_left:'?')+'時間分）';}
     else if(!d.err&&d.st)info+='残り金額を確認中…';
     else if(!d.st&&!d.err)info+='「状態を確認」を押すと表示されます。';
-    if(st.status==='ready')info+=(info?' / ':'')+'自動停止まで 約'+Math.ceil((st.idle_left||0)/60)+'分'+(st.busy?'（作業中）':'');
-    if(isStale(d))info+=' / GPUが割り当てられていません。「停止」で取り消して、別のアカウントを試してください。';
+    if(st.status==='ready')info+=(info?' / ':'')+'自動停止まで 約'+Math.ceil((st.idle_left||0)/60)+'分'+(st.busy?'（作業中、またはモデルのダウンロード中）':'');
+    if(st.status==='starting'&&!isStale(d))info+=(info?' / ':'')+'GPUの割り当てを待っています（通常1〜2分）。Modalは事前に空きを調べられないので、割り当てられるまで待つしかありません。';
+    if(isStale(d))info+=' / 4分以上たっても割り当てられていません。「停止」で取り消して、別のアカウントを試してください。';
     if(d.err)info='このアカウントに h3_modal_b3.py がデプロイされていないか、つながりません。';
     h+='<div class="card'+(best&&best.ws===ws?' best':'')+'" data-ws="'+esc(ws)+'">'
       +'<div class="name">'+esc(ws)+'<span class="st s-'+L[1]+'">'+L[0]+'</span>'+(best&&best.ws===ws?' <span class="small">← 自動で選ばれる</span>':'')+'</div>'
@@ -110,11 +111,29 @@ function render(){
       +'</div>';
   });
   $('list').innerHTML=h;
+  ensurePoll();
   var ac=getActive();
   $('active').innerHTML=ac?('<div class="card best"><div class="name">前回起動したのは '+esc(ac)+'</div><div class="row small">他のアカウントは確認しません。このアカウントだけに送ります。</div><button data-a="open" data-w="'+esc(ac)+'">開く</button><button data-a="stop" data-w="'+esc(ac)+'">停止</button></div>'):'';
   var ex=extra();
   $('removeRow').innerHTML=ex.length?('追加したもの: '+ex.map(function(n){return esc(n)+' <a href="#" data-rm="'+esc(n)+'" style="color:#f99">削除</a>'}).join(' / ')):'';
 }
+var pollT=null,lastCheck=0;
+function anyStarting(){return all().some(function(w){var d=data[w];return !!(d&&d.st&&d.st.status==='starting')})}
+function ensurePoll(){if(!pollT&&anyStarting())pollT=setTimeout(pollStarting,5000)}
+function pollStarting(){
+  pollT=null;
+  var names=all().filter(function(w){var d=data[w];return d&&d.st&&d.st.status==='starting'});
+  if(!names.length)return;
+  Promise.all(names.map(function(w){return refreshStatus(w).then(function(){var s=data[w].st&&data[w].st.status;if(s==='ready'){msg(w+' が使えるようになりました。')}})})).then(render);
+}
+// 1: check when the page opens and when you come back to it (not on a timer)
+function softCheck(full){
+  var now=Date.now();if(now-lastCheck<15000)return;lastCheck=now;
+  msg('確認しています…');
+  (full?checkAll():Promise.all(all().map(refreshStatus)).then(render)).then(function(){msg('')});
+}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)softCheck(false)});
+window.addEventListener('pageshow',function(e){if(e.persisted)softCheck(false)});
 function refreshAll(){
   return Promise.all(all().map(refreshStatus)).then(render);
 }
@@ -173,7 +192,14 @@ $('removeRow').onclick=function(e){
   saveExtra(extra().filter(function(x){return x!==n}));delete data[n];render();
 };
 render();
-// no automatic polling: every check wakes the Modal web containers (small cost), so it only runs on a button press
+// Status is read when the page opens, when you come back to it, and every 5 s only while an account is starting (a few cents at most; the GPU bill is not affected).
 setInterval(render,30000);
+setInterval(function(){  // elapsed time ticks on screen without any request
+  document.querySelectorAll('.card[data-ws]').forEach(function(c){
+    var d=data[c.getAttribute('data-ws')];
+    if(d&&d.st&&d.st.status==='starting'){var L=label(d),sp=c.querySelector('.st');if(sp){sp.textContent=L[0];sp.className='st s-'+L[1]}}
+  });
+},1000);
+softCheck(true);
 })();
 </script></body></html>
