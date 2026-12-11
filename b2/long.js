@@ -30,36 +30,38 @@
       if('clips' in patch){
         const t=Date.now();
         idbGet(id).then(x=>idbPut(id,Object.assign({},x||{},{clips:patch.clips,t})));
-        try{const list=projList(),p=list.find(x=>x.id===id);if(p&&typeof saveProjects==='function'){p.h3long={clips:patch.clips||0,t};saveProjects(list);}}catch(e){}
+        try{const list=projList(),p=list.find(x=>x.id===id);if(p&&typeof saveProjects==='function'){p.h3long=Object.assign({},p.h3long,{clips:patch.clips||0,t});saveProjects(list);}}catch(e){}
       }
       setTimeout(loadProject,0);
       return;
     }
     cur=Object.assign({},cur,patch,{t:Date.now()});
     idbPut(id,cur);
-    if(!('clips' in patch))return; // prompts: IndexedDB only
+    // The prompts are ALSO kept inside the 案件 object (p.h3long), so 全設定バックアップ / 復元 contain them.
     try{
       if(typeof saveProjects!=='function')return;
       const list=projList(),p=list.find(x=>x.id===id);if(!p)return;
-      p.h3long={clips:cur.clips||0,t:cur.t};saveProjects(list);
+      p.h3long={clips:cur.clips||0,p2:cur.p2||'',p3:cur.p3||'',t:cur.t};saveProjects(list);
       if(saveFail){saveFail=false;paint();}
     }catch(e){if(!saveFail){saveFail=true;paint();}}
   }
-  // once per load: copy prompts still inside the 案件 objects to IndexedDB, then remove them there
+  // once per load: make sure the 案件 objects hold the prompts too (they were removed from there by older versions,
+  // which is why 全設定バックアップ lost the 2本目/3本目). Copy IndexedDB prompts back into the 案件 objects, and
+  // copy prompts that are only in the 案件 into IndexedDB. The newer one (t) wins.
   async function slim(){
     try{
       if(typeof saveProjects!=='function')return;
-      const moved=[];
-      for(const p of projList()){
-        const h=p.h3long;if(!h||(h.p2==null&&h.p3==null))continue;
+      const list=projList();let changed=false;
+      for(const p of list){
+        const h=p.h3long||{};
         const b=await idbGet(p.id);
-        const keep=b&&(b.t||0)>(h.t||0)?Object.assign({},h,b):Object.assign({},b||{},h);
-        if(await idbPut(p.id,keep))moved.push(p.id);
+        if(b&&(b.p2||b.p3)&&!h.p2&&!h.p3){
+          p.h3long=Object.assign({},h,{clips:h.clips||b.clips||0,p2:b.p2||'',p3:b.p3||'',t:Math.max(h.t||0,b.t||0)});changed=true;
+        }else if((h.p2||h.p3)&&!(b&&(b.p2||b.p3))){
+          await idbPut(p.id,Object.assign({},b||{},h));
+        }
       }
-      if(!moved.length)return;
-      const list=projList();
-      for(const p of list)if(moved.includes(p.id)&&p.h3long){p.h3long={clips:p.h3long.clips||0,t:p.h3long.t||0};}
-      saveProjects(list);
+      if(changed)saveProjects(list);
     }catch(e){}
   }
   // warn when this browser's storage is full
