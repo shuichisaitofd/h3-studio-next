@@ -145,6 +145,8 @@
     });
   }
 
+  window.h3CopyProject=function(id){return moveOrCopy(id,false);};
+
   document.addEventListener('click',function(e){
     var t=e.target.closest&&e.target.closest('[data-grp-go],[data-grp-add],[data-grp-rename],[data-grp-del],[data-grp-copy],[data-grp-move]');
     if(!t)return;
