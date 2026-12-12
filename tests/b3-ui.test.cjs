@@ -62,3 +62,41 @@ test('history fully preloads only the visible clip and reuses its observer acros
  root.classList.remove('large-view');await settle();assert.ok(videos.every(v=>v.paused));
  dom.window.close();
 });
+test('download tab skips list/video loading while per-job history and the ZIP request still work',async()=>{
+ const dom=new JSDOM('<section class="page active" data-page="downloads"></section><section class="page" data-page="history"><video src="https://pod.test/view?filename=clip.mp4"></video></section>',{url:'https://example.test/b3/',runScripts:'outside-only'});
+ const w=dom.window;w.Response=Response;w.AbortController=AbortController;
+ w.HTMLMediaElement.prototype.pause=function(){};w.HTMLMediaElement.prototype.load=function(){};
+ const calls=[];w.fetch=async(url,options)=>{calls.push({url,options});return new Response('{}');};
+ w.eval(source('download-tab.js'));
+ const response=await w.fetch('https://pod.test/history');assert.deepEqual(await response.json(),{});
+ assert.equal(calls.length,0);
+ await w.fetch('https://pod.test/history/job-1');
+ await w.fetch('https://pod.test/history?max_items=30');
+ await w.fetch('https://pod.test/h3-mobile/api/history/download-all');
+ assert.equal(calls.length,3);
+ assert.equal(w.document.querySelector('video').getAttribute('src'),null);
+ w.document.querySelector('[data-page="history"]').classList.add('active');await settle();
+ const visible=await w.fetch('https://pod.test/history');await visible.json();
+ assert.equal(calls.length,4);
+ assert.match(w.document.querySelector('video').src,/clip.mp4/);
+ dom.window.close();
+});
+test('leaving history aborts its in-flight list request without changing ZIP requests',async()=>{
+ const dom=new JSDOM('<section class="page active" data-page="history"></section>',{url:'https://example.test/b3/',runScripts:'outside-only'});
+ const w=dom.window;w.Response=Response;w.AbortController=AbortController;
+ let receivedSignal;
+ w.fetch=async(url,opts)=>{receivedSignal=opts.signal;return new Promise((resolve,reject)=>opts.signal.addEventListener('abort',()=>reject(new Error('aborted'))));};
+ w.eval(source('download-tab.js'));
+ const pending=w.fetch('https://pod.test/history').catch(e=>e.message);
+ w.document.querySelector('section').classList.remove('active');await settle();
+ assert.equal(receivedSignal.aborted,true);assert.equal(await pending,'aborted');dom.window.close();
+});
+test('download controls are in their own page and the guard loads before shared app initialization',()=>{
+ const dom=new JSDOM(source('index.html'));const d=dom.window.document;
+ assert.equal(d.getElementById('downloadAll').closest('section').dataset.page,'downloads');
+ assert.equal(d.querySelector('[data-page="history"] #downloadAll'),null);
+ assert.ok(d.querySelector('nav [data-target="downloads"]'));
+ const scripts=[...d.querySelectorAll('script[src]')].map(s=>s.getAttribute('src'));
+ assert.ok(scripts.findIndex(s=>s.includes('/b3/download-tab.js'))<scripts.findIndex(s=>s.startsWith('app.js')));
+ dom.window.close();
+});
