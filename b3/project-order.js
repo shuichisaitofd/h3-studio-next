@@ -1,4 +1,4 @@
-/* b3 only: immediate handle drag, edge scrolling and one-step position changes.
+/* b3 only: continuous handle drag and compact project rows.
    Save only the displayed projects' slots; never move other groups or archives. */
 (function () {
   if (window.__b3ProjectOrder) return;
@@ -6,7 +6,7 @@
   const root = document.getElementById('projectActiveList');
   if (!root) return;
   const rows = () => [...root.querySelectorAll('.proj-row')];
-  let drag = null, frame = null, modal = null;
+  let drag = null, frame = null;
   function commit(ids) {
     const projects = getProjects();
     const byId = new Map(projects.map(p => [p.id, p]));
@@ -35,40 +35,14 @@
       }
       handle.setAttribute('role', 'button'); handle.tabIndex = 0;
       handle.setAttribute('aria-label', '押したままドラッグして案件を並べ替え');
-      if (!row.querySelector('[data-b3-order]')) {
-        const button = document.createElement('button'); button.type = 'button';
-        button.className = 'secondary compact'; button.dataset.b3Order = row.dataset.projId;
-        button.textContent = '順番'; row.querySelectorAll('.row')[1]?.appendChild(button);
-      }
+      row.querySelectorAll('[data-b3-order]').forEach(button => button.remove());
+      const name = row.querySelector('.model-name'); if (name) name.title = name.textContent;
     });
     if (!document.getElementById('b3OrderHint')) {
       const hint = document.createElement('div'); hint.id = 'b3OrderHint'; hint.className = 'small';
-      hint.textContent = '左の⠿を押したままドラッグ。遠くへ動かすときは「順番」で位置を指定できます。';
+      hint.textContent = '左の⠿を押したまま、続けてドラッグできます。画面端で自動スクロールします。';
       root.before(hint);
     }
-  }
-  function closeModal() { modal?.remove(); modal = null; }
-  function positionDialog(id) {
-    closeModal(); const list = rows(); const index = list.findIndex(r => r.dataset.projId === id);
-    if (index < 0) return;
-    const project = getProjects().find(p => p.id === id); if (!project) return;
-    modal = document.createElement('div'); modal.className = 'grp-ov';
-    modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true');
-    modal.setAttribute('aria-labelledby', 'b3OrderTitle');
-    modal.innerHTML = '<div class="grp-box"><h2 id="b3OrderTitle"></h2><label for="b3OrderIndex">表示中の案件の何番目へ移動しますか？</label><input id="b3OrderIndex" type="number" inputmode="numeric" min="1"><button type="button" class="primary" data-order-apply>この順番へ移動</button><div class="row"><button type="button" class="secondary" data-order-first>先頭へ</button><button type="button" class="secondary" data-order-last>最後へ</button></div><button type="button" class="secondary" data-order-cancel>やめる</button><div class="small" data-order-error role="status"></div></div>';
-    modal.querySelector('h2').textContent = project.name + 'の順番';
-    const input = modal.querySelector('input'); input.max = list.length; input.value = index + 1;
-    modal.addEventListener('click', e => {
-      const button = e.target.closest('button');
-      if (e.target === modal || button?.hasAttribute('data-order-cancel')) { closeModal(); return; }
-      if (!button) return;
-      let target = button.hasAttribute('data-order-first') ? 1 : button.hasAttribute('data-order-last') ? list.length : Number(input.value);
-      if (!Number.isInteger(target) || target < 1 || target > list.length) {
-        modal.querySelector('[data-order-error]').textContent = '1〜' + list.length + 'の整数を入力してください。'; return;
-      }
-      closeModal(); move(id, target - 1);
-    });
-    document.body.appendChild(modal); input.focus(); input.select();
   }
   function update() {
     if (!drag) return;
@@ -96,7 +70,7 @@
     if (frame !== null) cancelAnimationFrame(frame); frame = null;
     current.ghost.remove(); current.row.classList.remove('b3-order-placeholder');
     document.body.classList.remove('b3-order-dragging');
-    try { current.handle.releasePointerCapture(current.pointerId); } catch (_) {}
+    try { root.releasePointerCapture(current.pointerId); } catch (_) {}
     const ids = rows().map(r => r.dataset.projId);
     if (cancel) { renderProjectTabs(); decorate(); return; }
     if (ids.some((id, index) => id !== current.original[index])) commit(ids);
@@ -114,7 +88,7 @@
       original: rows().map(r => r.dataset.projId)};
     row.classList.add('b3-order-placeholder'); document.body.appendChild(ghost);
     document.body.classList.add('b3-order-dragging');
-    try { handle.setPointerCapture(e.pointerId); } catch (_) {}
+    try { root.setPointerCapture(e.pointerId); } catch (_) {}
     frame = requestAnimationFrame(animate);
   }, true);
   document.addEventListener('pointermove', e => {
@@ -123,19 +97,33 @@
   }, {capture: true, passive: false});
   document.addEventListener('pointerup', e => { if (drag && e.pointerId === drag.pointerId) { e.preventDefault(); e.stopImmediatePropagation(); drag.y = e.clientY; finish(false); } }, true);
   document.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.pointerId) finish(true); }, true);
-  document.addEventListener('lostpointercapture', e => { if (drag && e.pointerId === drag.pointerId) finish(true); }, true);
+  document.addEventListener('lostpointercapture', e => { if (drag && e.target === root && e.pointerId === drag.pointerId) finish(true); }, true);
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { finish(true); closeModal(); return; }
+    if (e.key === 'Escape') { finish(true); return; }
     const handle = e.target.closest?.('#projectActiveList [data-proj-drag]');
-    if (!handle || !['ArrowUp', 'ArrowDown', 'Home', 'End', 'Enter', ' '].includes(e.key)) return;
+    if (!handle || !['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
     e.preventDefault(); const id = handle.dataset.projDrag; const index = rows().findIndex(r => r.dataset.projId === id);
-    if (e.key === 'Enter' || e.key === ' ') { positionDialog(id); return; }
     move(id, e.key === 'Home' ? 0 : e.key === 'End' ? rows().length - 1 : index + (e.key === 'ArrowUp' ? -1 : 1));
   });
-  document.addEventListener('click', e => { const button = e.target.closest?.('[data-b3-order]'); if (button) positionDialog(button.dataset.b3Order); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) finish(true); });
   const css = document.createElement('style');
-  css.textContent = '#projectActiveList .proj-drag-handle{touch-action:none;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;cursor:grab}#projectActiveList .b3-order-placeholder{opacity:.25;border:2px dashed var(--accent,#ff6a3d)}.b3-order-ghost{will-change:transform;box-shadow:0 12px 35px #0009;border:1px solid var(--accent,#ff6a3d);opacity:.95}body.b3-order-dragging{user-select:none;-webkit-user-select:none}.b3-order-ghost button{pointer-events:none}#b3OrderHint{margin:8px 0 12px}';
+  css.textContent = `
+    :is(#projectActiveList .proj-row,.b3-order-ghost){padding:7px 8px!important;margin-bottom:6px!important;border-radius:10px}
+    :is(#projectActiveList .proj-row,.b3-order-ghost)>.row:first-child{gap:4px;min-height:34px}
+    :is(#projectActiveList .proj-row,.b3-order-ghost) .model-name{font-size:13px;line-height:1.3;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    :is(#projectActiveList,.b3-order-ghost) .proj-drag-handle{touch-action:none;width:32px;min-width:32px;min-height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;cursor:grab}
+    :is(#projectActiveList,.b3-order-ghost) .proj-fav{width:32px;min-width:32px;padding:0;font-size:21px;line-height:32px}
+    :is(#projectActiveList .proj-row,.b3-order-ghost)>.row:nth-child(2){display:grid!important;grid-template-columns:.8fr .8fr 1.6fr 1fr .8fr;gap:4px!important;margin-top:4px!important}
+    :is(#projectActiveList .proj-row,.b3-order-ghost)>.row:nth-child(2)>button{width:100%;min-width:0;min-height:34px;padding:6px 5px!important;margin:0!important;font-size:12px;line-height:1.2;white-space:nowrap;border-radius:7px}
+    #projectArchiveList .model-item{padding:7px 8px!important;margin-bottom:6px!important}
+    #projectArchiveList .row{gap:4px;min-height:34px}
+    #projectArchiveList .model-name{min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    #projectArchiveList .secondary.compact{padding:6px!important;margin-top:0!important;font-size:12px;white-space:nowrap}
+    #projectActiveList .b3-order-placeholder{opacity:.25;border:2px dashed var(--accent,#ff6a3d)}
+    .b3-order-ghost{will-change:transform;box-shadow:0 12px 35px #0009;border:1px solid var(--accent,#ff6a3d);opacity:.95}
+    body.b3-order-dragging{user-select:none;-webkit-user-select:none}.b3-order-ghost button{pointer-events:none}
+    #b3OrderHint{margin:6px 0 8px;font-size:11px;line-height:1.4}
+  `;
   document.head.appendChild(css);
   new MutationObserver(decorate).observe(root, {childList: true});
   decorate();
