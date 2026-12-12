@@ -1,4 +1,4 @@
-/* b3 only. ZIP downloads must not start history preview requests. Load before app.js. */
+/* b3 only. Settings ZIP downloads must not start history preview requests. Load before app.js. */
 (function () {
   if (window.__h3DownloadTab) return;
   window.__h3DownloadTab = true;

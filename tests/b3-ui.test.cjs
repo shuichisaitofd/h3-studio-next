@@ -62,8 +62,8 @@ test('history fully preloads only the visible clip and reuses its observer acros
  root.classList.remove('large-view');await settle();assert.ok(videos.every(v=>v.paused));
  dom.window.close();
 });
-test('download tab skips list/video loading while per-job history and the ZIP request still work',async()=>{
- const dom=new JSDOM('<section class="page active" data-page="downloads"></section><section class="page" data-page="history"><video src="https://pod.test/view?filename=clip.mp4"></video></section>',{url:'https://example.test/b3/',runScripts:'outside-only'});
+test('settings downloads skip list/video loading while per-job history and the ZIP request still work',async()=>{
+ const dom=new JSDOM('<section class="page active" data-page="settings"></section><section class="page" data-page="history"><video src="https://pod.test/view?filename=clip.mp4"></video></section>',{url:'https://example.test/b3/',runScripts:'outside-only'});
  const w=dom.window;w.Response=Response;w.AbortController=AbortController;
  w.HTMLMediaElement.prototype.pause=function(){};w.HTMLMediaElement.prototype.load=function(){};
  const calls=[];w.fetch=async(url,options)=>{calls.push({url,options});return new Response('{}');};
@@ -91,11 +91,11 @@ test('leaving history aborts its in-flight list request without changing ZIP req
  w.document.querySelector('section').classList.remove('active');await settle();
  assert.equal(receivedSignal.aborted,true);assert.equal(await pending,'aborted');dom.window.close();
 });
-test('download controls are in their own page and the guard loads before shared app initialization',()=>{
+test('download controls are in Settings and the guard loads before shared app initialization',()=>{
  const dom=new JSDOM(source('index.html'));const d=dom.window.document;
- assert.equal(d.getElementById('downloadAll').closest('section').dataset.page,'downloads');
+ assert.equal(d.getElementById('downloadAll').closest('section').dataset.page,'settings');
  assert.equal(d.querySelector('[data-page="history"] #downloadAll'),null);
- assert.ok(d.querySelector('nav [data-target="downloads"]'));
+ assert.equal(d.querySelector('nav [data-target="downloads"]'),null);
  const scripts=[...d.querySelectorAll('script[src]')].map(s=>s.getAttribute('src'));
  assert.ok(scripts.findIndex(s=>s.includes('/b3/download-tab.js'))<scripts.findIndex(s=>s.startsWith('app.js')));
  dom.window.close();
