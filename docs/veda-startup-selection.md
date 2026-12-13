@@ -13,3 +13,12 @@ CPU設定込みビルド：https://github.com/shuichisaitofd/runpod-h3-mobile/ac
 起動先変更PR：https://github.com/shuichisaitofd/h3-studio-next/pull/3
 
 検証：起動設定の構文検査と既存b3テスト17件成功。イメージ側はCPU用テスト3件と実Torchによるビルド時の設定検査を実施する。実GPUによる起動時間・動画生成の速度は未測定で、次回利用時に確認する。事前導入は起動後のgit/pip/予測器DLを省くが、イメージの初回取得、生成用モデルやLoRAの初回ダウンロード、モデル読み込みは残る。
+
+## 公開確認
+
+ビルド49123235347成功。実Torchでintraop_threads=12、interop_threads=12を確認し、pip整合性検査も成功。レジストリの環境変数OMP/MKL/OpenBLAS/NumExpr各12、entrypoint、linux/amd64を確認。
+
+index digest: sha256:99d9b60f3cf61ce41b88794b3ad81c0963471dfa10f9291d5e966dfd3fc3c1a9
+amd64 digest: sha256:ae58dcc239570b401d780e95050385f1eac6379205a800d5b4cb6783dc097510
+
+ユーザー指示に従い、この起動先変更をmainへ反映する。GPUは起動していない。生成速度の改善幅は未測定。
