@@ -18,7 +18,7 @@
     }
     return go(0);
   }
-  var IMAGE = 'ghcr.io/shuichisaitofd/runpod-h3-mobile:h3-b3-veda-prebuilt-6956fe4499fb2a7c862f83702d0978773f41ac2e';
+  var IMAGE = 'ghcr.io/shuichisaitofd/runpod-h3-mobile:h3-b3-veda-prebuilt-c88418da4aa08baf668309cfa0aba7710149cff6';
   var GPUS = [['both', 'どちらでも（先に空いた方）'], ['NVIDIA RTX A6000', 'A6000（$0.59/時・ふつう）'], ['NVIDIA L40S', 'L40S（$1.12/時・速い）']];
   var PENDING_KEY = 'h3nextRunpodPending';
   var GPU_KEY = 'h3nextRunpodGpu';
