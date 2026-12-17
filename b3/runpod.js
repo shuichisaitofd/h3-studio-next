@@ -75,9 +75,10 @@
     var t = ntfyTopic();
     if (!t) { msg('先に「通知（ntfy）」にトピック名を入れてください。'); return; }
     msg('テスト通知を送っています…');
-    fetch('https://ntfy.sh/' + t + '?title=' + encodeURIComponent('H3 テスト'), { method: 'POST', body: 'テスト通知です。これが届けば、確保と準備完了の通知も届きます。' })
-      .then(function (r) { msg(r.ok ? 'テスト通知を送りました。ntfy アプリに届いたか確認してください。' : 'テスト通知を送れませんでした（' + r.status + '）。'); })
-      .catch(function () { msg('テスト通知を送れたか確認できませんでした。ntfy アプリに届いたか見てください。'); });
+    // ntfy.sh refuses publishes from web pages, so the Modal relay sends it (same path as the "確保しました" notice)
+    rpost('/ntfy-test', { ntfy: t })
+      .then(function (d) { msg(d && d.ok ? 'テスト通知を送りました。ntfy アプリに届いたか確認してください。' : 'テスト通知を送れませんでした: ' + ((d && d.error) || '不明')); })
+      .catch(function (e) { msg('テスト通知を送れませんでした: ' + (e.message || e)); });
   }
   function registerPod(p) {
     if (typeof getPods !== 'function' || typeof savePods !== 'function') return;
