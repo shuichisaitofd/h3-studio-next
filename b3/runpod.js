@@ -60,6 +60,25 @@
         .catch(function () { if (++n < 40) setTimeout(go, 8000); });
     })();
   }
+  function ntfyTopic() {
+    var t = '';
+    try { t = localStorage.getItem(NTFY_KEY) || ''; } catch (e) {}
+    return t.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+  }
+  function ntfyState() {
+    var t = ntfyTopic(), el = q('#nxRpNtfyState');
+    if (el) el.textContent = t ? '通知先: 設定済み（' + t.slice(0, 4) + '…）。確保と準備完了を通知します。' : '通知先: 未設定（通知は来ません）';
+    // the iPhone app keeps a copy to pass it at Modal start (does nothing in Safari)
+    try { window.webkit.messageHandlers.h3ntfy.postMessage(t); } catch (e) {}
+  }
+  function ntfyTest() {
+    var t = ntfyTopic();
+    if (!t) { msg('先に「通知（ntfy）」にトピック名を入れてください。'); return; }
+    msg('テスト通知を送っています…');
+    fetch('https://ntfy.sh/' + t + '?title=' + encodeURIComponent('H3 テスト'), { method: 'POST', body: 'テスト通知です。これが届けば、確保と準備完了の通知も届きます。' })
+      .then(function (r) { msg(r.ok ? 'テスト通知を送りました。ntfy アプリに届いたか確認してください。' : 'テスト通知を送れませんでした（' + r.status + '）。'); })
+      .catch(function () { msg('テスト通知を送れたか確認できませんでした。ntfy アプリに届いたか見てください。'); });
+  }
   function registerPod(p) {
     if (typeof getPods !== 'function' || typeof savePods !== 'function') return;
     var pods = getPods();
@@ -252,6 +271,7 @@
       '<div class="small">GPU を選んで「起動」を押すと、Pod を作って、準備ができたら自動で登録・切り替えします。空きがないときは、5分間見張って空いたら確保します（画面を閉じても見張ります）。使い終わったら下の一覧で「削除」を押してください（削除するまでお金がかかります）。</div>' +
       '<div style="display:flex;gap:8px;margin-top:10px"><select id="nxRpGpu" style="flex:1"></select><button id="nxRpStart">起動</button></div>' +
       '<div style="display:flex;gap:8px;margin-top:8px;align-items:center"><span class="small" style="white-space:nowrap">通知（ntfy）</span><input id="nxRpNtfy" type="password" autocomplete="off" placeholder="トピック名（空欄なら通知なし）" style="flex:1;min-width:0"></div>' +
+      '<div style="display:flex;gap:8px;margin-top:6px;align-items:center"><span class="small" id="nxRpNtfyState" style="flex:1;min-width:0"></span><button class="secondary" id="nxRpNtfyTest">テスト通知</button></div>' +
       '<div style="display:flex;gap:8px;margin-top:8px;align-items:center"><span class="small" style="white-space:nowrap">API キー</span><input id="nxRpKey" type="password" autocomplete="off" placeholder="RunPod の API キー（All）" style="flex:1;min-width:0"><button class="secondary" id="nxRpKeySave">保存</button></div>' +
       '<div class="small" id="nxRpMsg" style="margin-top:8px"></div>' +
       '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px"><b style="font-size:14px">動いている Pod</b><button class="secondary" id="nxRpReload">更新</button></div>' +
@@ -280,7 +300,9 @@
     };
     var nt = q('#nxRpNtfy');
     try { nt.value = localStorage.getItem(NTFY_KEY) || ''; } catch (e) {}
-    nt.onchange = function () { try { localStorage.setItem(NTFY_KEY, nt.value.trim()); } catch (e) {} };
+    nt.onchange = function () { try { localStorage.setItem(NTFY_KEY, nt.value.trim()); } catch (e) {} ntfyState(); };
+    q('#nxRpNtfyTest').onclick = ntfyTest;
+    ntfyState();
     setBtn();
     if (load(WATCH_KEY, null) && !wtimer) watchPoll();
     q('#nxRpReload').onclick = refreshList;
