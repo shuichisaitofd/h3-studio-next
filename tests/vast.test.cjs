@@ -8,11 +8,13 @@ const settle=(ms=40)=>new Promise(r=>setTimeout(r,ms));
 function page(state){
  const dom=new JSDOM('<section data-page="settings"><div class="card">a</div></section>',{url:'https://example.test/b3/',runScripts:'outside-only'});
  const w=dom.window, calls=[];
+ const realInterval=w.setInterval;
  w.__pods=[{id:'rp',name:'RunPod',baseUrl:'https://abc-8188.proxy.runpod.net',runpodId:'abc'}];w.__active='rp';
  w.getPods=()=>JSON.parse(JSON.stringify(w.__pods));w.savePods=p=>{w.__pods=p;};
  w.setActivePod=id=>{w.__active=id;};w.getActivePod=()=>w.__pods.find(p=>p.id===w.__active)||null;
  w.renderPods=()=>{};w.reconnectPod=()=>{};w.confirm=()=>true;
  w.setTimeout=(f,ms)=>setTimeout(f,Math.min(ms,5));
+ w.setInterval=(f,ms)=>w.Function.prototype.call.call(realInterval,w,f,Math.min(ms,20));
  w.fetch=async(url,opts)=>{const body=opts&&opts.body?JSON.parse(opts.body):{};calls.push({url:String(url),body});
   const p=new URL(url).pathname;let d={ok:true,pods:[]};
   if(p.endsWith('/vast/pods'))d=body.key==='bad'?{ok:false,error:'401'}:{ok:true,pods:state.machines};
@@ -45,5 +47,21 @@ test('switch, save key, start, auto connect, delete; RunPod entry is left alone'
  assert.deepEqual(w.__pods.map(p=>p.id),['rp']);assert.equal(w.__active,'rp');
  assert.equal(calls.find(c=>c.url.endsWith('/vast/delete')).body.id,7);
  assert.match($('#nxVaList').textContent,/かかっていません/);
+ dom.window.close();
+});
+test('top line shows Vast balance, time left, rate and time since rented while a Vast machine is selected',async()=>{
+ const state={machines:[{id:7,gpu:'L40S',status:'running',costPerHr:0.75,startDate:Date.now()/1000-600,url:'https://x.trycloudflare.com'}],status:[]};
+ const {dom,w,$}=page(state);
+ Object.defineProperty(w.document,'hidden',{value:false});
+ const b=w.document.createElement('div');b.id='billing';w.document.body.appendChild(b);
+ const real=w.fetch;w.fetch=async(u,o)=>{const r=await real(u,o);const d=await r.json();if(String(u).endsWith('/vast/pods'))d.balance=4.5;return{ok:true,status:200,json:async()=>d};};
+ w.localStorage.setItem('h3nextVastKey','good');w.localStorage.setItem('h3nextProvider','vast');
+ await settle();
+ w.__pods.push({id:'v',name:'Vast',baseUrl:'https://x.trycloudflare.com',vastId:'7'});w.__active='v';
+ await settle(200);
+ assert.equal($('#billing').style.display,'none');
+ assert.equal($('#nxVaBilling').textContent,'Vast 残高 $4.50 / 残り 約6時間0分 / 使用額 $0.75/時 / 接続 0時間10分');
+ w.__active='rp';await settle(200);
+ assert.equal($('#billing').style.display,'');assert.equal($('#nxVaBilling').style.display,'none');
  dom.window.close();
 });

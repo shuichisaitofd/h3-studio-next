@@ -127,7 +127,9 @@
         listEl.innerHTML = '';
         var alive = {};
         d.pods.forEach(function (p) { alive[String(p.id)] = true; });
+        billData = d;
         forget(function (id) { return !alive[id]; });
+        drawBill();
         if (!d.pods.length) { listEl.innerHTML = '<div class="small">借りている機械はありません（お金はかかっていません）。</div>'; return; }
         d.pods.forEach(function (p) {
           var row = document.createElement('div');
@@ -151,6 +153,44 @@
         });
       })
       .catch(function (e) { listEl.innerHTML = '<div class="small">一覧を読めませんでした: ' + String(e.message || e).replace(/</g, '&lt;') + '</div>'; });
+  }
+
+  // The top line (balance / time left / rate) is RunPod's. While a Vast machine is selected, show Vast's numbers there.
+  var bill = null, billData = null, billAt = 0, billFor = '';
+  function activeVast() {
+    var p = typeof getActivePod === 'function' ? getActivePod() : null;
+    return p && p.vastId ? String(p.vastId) : '';
+  }
+  function hm(min) { min = Math.max(0, Math.floor(min)); return Math.floor(min / 60) + '時間' + (min % 60) + '分'; }
+  function money(n) { return n == null || isNaN(n) ? '--' : '$' + Number(n).toFixed(2); }
+  function drawBill() {
+    var rp = q('#billing');
+    if (!rp) return;
+    var id = activeVast();
+    if (!bill) {
+      bill = document.createElement('div');
+      bill.id = 'nxVaBilling'; bill.className = 'billing';
+      rp.parentNode.insertBefore(bill, rp.nextSibling);
+    }
+    rp.style.display = id ? 'none' : '';
+    bill.style.display = id ? '' : 'none';
+    if (!id) return;
+    var pods = billData ? billData.pods : [];
+    var p = pods.filter(function (x) { return String(x.id) === id; })[0];
+    var rate = pods.reduce(function (t, x) { return t + (Number(x.costPerHr) || 0); }, 0);
+    var balance = billData ? billData.balance : null;
+    bill.textContent = 'Vast 残高 ' + money(balance) +
+      ' / 残り ' + (balance != null && rate > 0 ? '約' + hm(balance / rate * 60) : '--') +
+      ' / 使用額 ' + (rate > 0 ? money(rate) + '/時' : '--') +
+      ' / 接続 ' + (p && p.startDate ? hm((Date.now() / 1000 - p.startDate) / 60) : '--');
+  }
+  function syncBill() {
+    var id = activeVast();
+    if (id && get(KEY) && !document.hidden && (id !== billFor || Date.now() - billAt > 60000)) {
+      billFor = id; billAt = Date.now();
+      refresh();
+    }
+    drawBill();
   }
 
   function show(tabs, name) {
@@ -207,6 +247,8 @@
     show(tabs, get(TAB) === 'vast' ? 'vast' : 'runpod');
     setBtn();
     if (watch() && !timer) poll();
+    setInterval(syncBill, 5000);
+    syncBill();
     return true;
   }
 
