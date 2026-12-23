@@ -49,18 +49,19 @@ test('switch, save key, start, auto connect, delete; RunPod entry is left alone'
  assert.match($('#nxVaList').textContent,/かかっていません/);
  dom.window.close();
 });
-test('top line shows Vast balance, time left, rate and time since rented while a Vast machine is selected',async()=>{
+test('top line shows Vast balance, time left, rate and the header Pod clock while a Vast machine is selected',async()=>{
  const state={machines:[{id:7,gpu:'L40S',status:'running',costPerHr:0.75,startDate:Date.now()/1000-600,url:'https://x.trycloudflare.com'}],status:[]};
  const {dom,w,$}=page(state);
  Object.defineProperty(w.document,'hidden',{value:false});
  const b=w.document.createElement('div');b.id='billing';w.document.body.appendChild(b);
+ const rt=w.document.createElement('div');rt.id='runtime';rt.textContent='Pod 00:05:12';w.document.body.appendChild(rt);
  const real=w.fetch;w.fetch=async(u,o)=>{const r=await real(u,o);const d=await r.json();if(String(u).endsWith('/vast/pods'))d.balance=4.5;return{ok:true,status:200,json:async()=>d};};
  w.localStorage.setItem('h3nextVastKey','good');w.localStorage.setItem('h3nextProvider','vast');
  await settle();
  w.__pods.push({id:'v',name:'Vast',baseUrl:'https://x.trycloudflare.com',vastId:'7'});w.__active='v';
  await settle(200);
- assert.equal($('#billing').style.display,'none');
- assert.equal($('#nxVaBilling').textContent,'Vast 残高 $4.50 / 残り 約6時間0分 / 使用額 $0.75/時 / 接続 0時間10分');
+ assert.equal($('#billing').style.display,'none');assert.equal($('#billing').style.getPropertyPriority('display'),'important');
+ assert.equal($('#nxVaBilling').textContent,'Vast 残高 $4.50 / 残り 約6時間0分 / 使用額 $0.75/時 / 接続 0時間5分');
  w.__active='rp';await settle(200);
  assert.equal($('#billing').style.display,'');assert.equal($('#nxVaBilling').style.display,'none');
  dom.window.close();

@@ -163,6 +163,11 @@
   }
   function hm(min) { min = Math.max(0, Math.floor(min)); return Math.floor(min / 60) + '時間' + (min % 60) + '分'; }
   function money(n) { return n == null || isNaN(n) ? '--' : '$' + Number(n).toFixed(2); }
+  // Connected time is the header's "Pod hh:mm:ss" clock, so the two never disagree.
+  function podTime() {
+    var el = q('#runtime'), m = el && /(\d+):(\d\d):\d\d/.exec(el.textContent);
+    return m ? hm(Number(m[1]) * 60 + Number(m[2])) : '--';
+  }
   function drawBill() {
     var rp = q('#billing');
     if (!rp) return;
@@ -172,17 +177,17 @@
       bill.id = 'nxVaBilling'; bill.className = 'billing';
       rp.parentNode.insertBefore(bill, rp.nextSibling);
     }
-    rp.style.display = id ? 'none' : '';
+    // !important: inside the iPhone app a plain inline 'none' did not hide this line.
+    if (id) rp.style.setProperty('display', 'none', 'important'); else rp.style.removeProperty('display');
     bill.style.display = id ? '' : 'none';
     if (!id) return;
     var pods = billData ? billData.pods : [];
-    var p = pods.filter(function (x) { return String(x.id) === id; })[0];
     var rate = pods.reduce(function (t, x) { return t + (Number(x.costPerHr) || 0); }, 0);
     var balance = billData ? billData.balance : null;
     bill.textContent = 'Vast 残高 ' + money(balance) +
       ' / 残り ' + (balance != null && rate > 0 ? '約' + hm(balance / rate * 60) : '--') +
       ' / 使用額 ' + (rate > 0 ? money(rate) + '/時' : '--') +
-      ' / 接続 ' + (p && p.startDate ? hm((Date.now() / 1000 - p.startDate) / 60) : '--');
+      ' / 接続 ' + podTime();
   }
   function syncBill() {
     var id = activeVast();
@@ -247,7 +252,7 @@
     show(tabs, get(TAB) === 'vast' ? 'vast' : 'runpod');
     setBtn();
     if (watch() && !timer) poll();
-    setInterval(syncBill, 5000);
+    setInterval(syncBill, 1000);
     syncBill();
     return true;
   }
