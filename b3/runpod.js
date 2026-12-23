@@ -18,8 +18,9 @@
     }
     return go(0);
   }
-  var IMAGE = 'ghcr.io/shuichisaitofd/runpod-h3-mobile:h3-b3-fast-start-4e3ad76e65dcb7e6fd5c03fe21c7e5f4da273e21';
+  var IMAGE = 'ghcr.io/shuichisaitofd/runpod-h3-mobile:h3-b3-fast-start-8b5c47733bd9dda06df65124306b5e5e70e3e58a';
   var GPUS = [['both', 'どちらでも（先に空いた方）'], ['NVIDIA RTX A6000', 'A6000（$0.59/時・ふつう）'], ['NVIDIA L40S', 'L40S（$1.12/時・速い）']];
+  window.H3_RELAYS = RELAYS; window.H3_IMAGE = IMAGE; // shared with vast.js
   var PENDING_KEY = 'h3nextRunpodPending';
   var GPU_KEY = 'h3nextRunpodGpu';
 
@@ -269,7 +270,7 @@
     card = document.createElement('div');
     card.className = 'card'; card.id = 'nxRunpodCard';
     card.innerHTML = '<h2>RunPod をワンタップで起動（テスト）</h2>' +
-      '<div class="small">GPU を選んで「起動」を押すと、Pod を作って、準備ができたら自動で登録・切り替えします。空きがないときは、5分間見張って空いたら確保します（画面を閉じても見張ります）。使い終わったら下の一覧で「削除」を押してください（削除するまでお金がかかります）。</div>' +
+      '<div class="small">GPU を選んで「起動」を押すと、Pod を作って、準備ができたら自動で登録・切り替えします。空きがないときは、5分間見張って空いたら確保します（画面を閉じても見張ります）。使い終わったら下の一覧で「削除」を押してください（削除するまでお金がかかります）。30分生成がないと Pod は自動で削除されます（中の動画も消えます）。</div>' +
       '<div style="display:flex;gap:8px;margin-top:10px"><select id="nxRpGpu" style="flex:1"></select><button id="nxRpStart">起動</button></div>' +
       '<div style="display:flex;gap:8px;margin-top:8px;align-items:center"><span class="small" style="white-space:nowrap">通知（ntfy）</span><input id="nxRpNtfy" type="password" autocomplete="off" placeholder="トピック名（空欄なら通知なし）" style="flex:1;min-width:0"></div>' +
       '<div style="display:flex;gap:8px;margin-top:6px;align-items:center"><span class="small" id="nxRpNtfyState" style="flex:1;min-width:0"></span><button class="secondary" id="nxRpNtfyTest">テスト通知</button></div>' +
