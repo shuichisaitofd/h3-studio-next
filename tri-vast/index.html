@@ -5,8 +5,8 @@
 <script>
 /* H3 Studio β2 (IndexedDB): project data lives in IndexedDB (big quota) instead of localStorage. The app scripts below are held back until the data is loaded. Falls back to a "studioB2." localStorage prefix if IndexedDB is unavailable. */
 (function(){
-var MAP={h3MobileProjects:1,h3MobileActiveProjectId:1,h3MobileProjectFavOnly:1,h3MobilePods:1,h3MobileActivePodId:1,h3eros_state_v1:1,h3veda_state_v1:1,h3nextProvider:1,h3nextVastWatch:1,h3nextRecipe:1,h3nextRunpodKey:1,h3nextRunpodWatch:1,h3nextRunpodPending:1,h3RunPodBillingAccountsV1:1,h3RunPodBillingActiveAccountV1:1,h3nextTurboOff:1};
-/* Vast-only TriPrism test page. Its projects, Pod list, model choice and Veda setting are its own; b3 is never changed. */
+var MAP={h3MobileProjects:1,h3MobileActiveProjectId:1,h3MobileProjectFavOnly:1,h3MobilePods:1,h3MobileActivePodId:1,h3eros_state_v1:1,h3veda_state_v1:1,h3nextProvider:1,h3nextVastWatch:1,h3nextRecipe:1,h3nextRunpodWatch:1,h3nextRunpodPending:1,h3nextTurboOff:1};
+/* TriPrism test page (RunPod / Vast). Its projects, Pod list, model choice and Veda setting are its own; b3 is never changed. */
 var DEF={h3MobilePods:'[]',h3eros_state_v1:'{"model":"triprism"}',h3nextProvider:'vast'};
 function pre(x){x=String(x);return !!MAP[x]||x.indexOf('h3next.')===0;}
 var P=Storage.prototype,g=P.getItem,s=P.setItem,r=P.removeItem,L=window.localStorage;
@@ -42,7 +42,7 @@ window.__b2ready=new Promise(function(resolve){
 })();
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
-<title>TriPrism テスト（Vast専用）</title>
+<title>TriPrism テスト</title>
 <link rel="stylesheet" href="styles.css?v=20260928c">
 <link rel="stylesheet" href="click-fix.css?v=20260928c">
 <meta name="theme-color" content="#070708">
@@ -50,12 +50,11 @@ window.__b2ready=new Promise(function(resolve){
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="https://shuichisaitofd.github.io/h3-studio-next/next.css?v=6">
-<style>#nxProviderTabs,#nxRunpodCard{display:none!important}</style>
 </head>
 <body>
 <div class="app">
 <header class="header">
-<div class="row"><div class="brand">TriPrism テスト（Vast専用）</div><div class="runtime" id="runtime">起動時間 --:--:--</div><div class="status" id="status">接続確認中</div></div>
+<div class="row"><div class="brand">TriPrism テスト</div><div class="runtime" id="runtime">起動時間 --:--:--</div><div class="status" id="status">接続確認中</div></div>
 <div class="row"><div class="billing" id="billing">残高 -- / 残り -- / 使用額 --</div></div>
 <div class="project-tabs" id="tabs"><select id="projectSelect" aria-label="案件切替"></select><button type="button" class="secondary compact" id="openProjects" onclick="openProjectSettings()">管理</button><button id="add" type="button" hidden></button></div>
 </header>
@@ -147,7 +146,7 @@ window.__b2ready=new Promise(function(resolve){
 <script type="b2defer" src="https://shuichisaitofd.github.io/h3-studio-next/b3/project-filenames.js?v=20261212a"></script>
 <script type="b2defer" src="https://shuichisaitofd.github.io/h3-studio-next/b3/runpod.js?v=vast-1"></script>
 <script type="b2defer" src="https://shuichisaitofd.github.io/h3-studio-next/b3/vast.js?v=3"></script>
-<script type="b2defer" src="https://shuichisaitofd.github.io/h3-studio-next/tri-vast/image.js?v=1"></script>
+<script type="b2defer" src="https://shuichisaitofd.github.io/h3-studio-next/tri-vast/image.js?v=2"></script>
 <script>
 /* H3 Studio β2 (IndexedDB): run the held-back app scripts, in order, once the data is loaded. */
 (function(){var L=window.__b2err=[];function p(m){L.push(String(m).slice(0,200));}
