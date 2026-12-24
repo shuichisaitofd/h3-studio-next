@@ -7,6 +7,7 @@
   'use strict';
   var KEY='h3nextRecipe',EROS_KEY='h3eros_state_v1';
   var models={};
+  var forced=null; // comparison run: the settings and the seed of the one job being submitted
   var inner=window.fetch.bind(window);
   function api(p){return typeof window.apiUrl==='function'?window.apiUrl(p):p;}
   function read(k){try{return JSON.parse(localStorage.getItem(k)||'{}')||{};}catch(e){return {};}}
@@ -23,8 +24,8 @@
     paint();
   }
   function byType(wf,t){return Object.keys(wf).filter(function(k){return wf[k]&&wf[k].class_type===t;});}
-  function apply(wf,k){
-    var m=models[k],r=m.recipe,c=choice(k);
+  function apply(wf,k,c){
+    var m=models[k],r=m.recipe;c=c||choice(k);
     var unet=byType(wf,'UNETLoader'),turbo=byType(wf,'MiniMaxH3TurboLoRA'),smp=byType(wf,'MiniMaxH3TurboSampler'),sch=byType(wf,'BasicScheduler');
     if(unet.length!==1||turbo.length!==1||smp.length!==1||sch.length!==1)throw new Error('TriPrism 用の設定をワークフローに入れられませんでした。');
     wf[unet[0]].inputs.unet_name=m.filename;
@@ -51,14 +52,27 @@
       }
       var res=await inner(input,init);
       if(!res.ok||!k)return res;
-      return new Response(JSON.stringify(apply(await res.clone().json(),k)),{status:res.status,statusText:res.statusText,headers:res.headers});
+      var wf=await res.clone().json();
+      if(forced){
+        apply(wf,k,{preset:forced.preset,sampler:forced.sampler,strengths:choice(k).strengths});
+        window.h3VedaApply(wf,{on:!!forced.veda,pct:forced.veda||90,ref:0,steps:'0',layers:''});
+      }else apply(wf,k);
+      return new Response(JSON.stringify(wf),{status:res.status,statusText:res.statusText,headers:res.headers});
     }
-    if(/\/prompt(?:[?#]|$)/.test(url)&&init&&typeof init.body==='string'){
-      // Show the steps of this test in the history card ("8 steps").
-      try{
-        var b=JSON.parse(init.body),n=Object.values(b.prompt||{}).find(function(x){return x&&x.class_type==='BetaSamplingScheduler';});
-        if(n&&b.extra_data&&b.extra_data.h3_mobile){b.extra_data.h3_mobile.steps=n.inputs.steps;init=Object.assign({},init,{body:JSON.stringify(b)});}
-      }catch(e){}
+    var isLong=/\/h3-mobile\/api\/long\/run(?:[?#]|$)/.test(url);
+    if((/\/prompt(?:[?#]|$)/.test(url)||(forced&&isLong))&&init&&typeof init.body==='string'){
+      var b=null,x=null;
+      try{b=JSON.parse(init.body);x=b.extra_data&&b.extra_data.h3_mobile;}catch(e){}
+      var n=b&&Object.values(b.prompt||{}).find(function(v){return v&&v.class_type==='BetaSamplingScheduler';});
+      if(n&&x)x.steps=n.inputs.steps; // shown in the history card ("8 steps")
+      if(forced){
+        if(!n||!x||!b.prompt['105:15']||!b.prompt['92'])throw new Error('比較テストの設定を入れられませんでした。');
+        b.prompt['105:15'].inputs.noise_seed=forced.seed;
+        b.prompt['92'].inputs.filename_prefix+='_'+forced.file;
+        x.title=(x.title||'無題')+'【'+forced.label+'】';x.compare={id:forced.id,seed:forced.seed};
+        if(isLong){url=url.replace(/\/h3-mobile\/api\/long\/run.*$/,'/prompt');input=url;b={prompt:b.prompt,extra_data:b.extra_data};} // always one clip
+      }
+      if(b)init=Object.assign({},init,{body:JSON.stringify(b)});
     }
     return inner(input,init);
   };
@@ -71,7 +85,7 @@
   function label(t){var d=document.createElement('label');d.textContent=t;d.style.marginTop='12px';return d;}
   function paint(){
     var gen=document.getElementById('gen'),genCard=gen&&gen.closest('.card'),c=document.getElementById('recipeCard'),k=selected();
-    if(!k){if(c)c.remove();return;}
+    if(!k){if(c)c.remove();paintCompare();return;}
     if(c&&c.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return; // do not wipe a number being typed
     if(!c){if(!genCard)return;c=document.createElement('div');c.className='card';c.id='recipeCard';genCard.parentNode.insertBefore(c,genCard);}
     var r=models[k].recipe,now=choice(k);
@@ -89,7 +103,69 @@
     var n=document.createElement('div');n.className='small';n.style.marginTop='10px';
     n.textContent='Beta57・Shift '+r.shift_video+'/'+r.shift_audio+'・Turbo LoRA なし（内蔵）。画像から動画のみ。';
     c.appendChild(n);
+    paintCompare();
   }
+  // ---- Comparison: queue the ticked settings one after another with the same image, prompt, LoRA, length and seed ----
+  // To add a setting to compare, add a line here. preset = id of a recipe preset, veda = sparsity % (0 = OFF).
+  var COMPARE=[
+    {id:'e4',label:'4 Euler',file:'4Euler',preset:'4',sampler:'euler',veda:0,on:true},
+    {id:'l4',label:'4＋LoRA LCM',file:'4LoRA-LCM',preset:'4lora',sampler:'lcm',veda:0,on:true},
+    {id:'e4v',label:'4 Euler Veda70%',file:'4Euler-Veda70',preset:'4',sampler:'euler',veda:70,on:true},
+    {id:'l4v',label:'4＋LoRA LCM Veda70%',file:'4LoRA-LCM-Veda70',preset:'4lora',sampler:'lcm',veda:70,on:true},
+    {id:'e8',label:'8 Euler',file:'8Euler',preset:'8',sampler:'euler',veda:0,on:false}
+  ];
+  var busy=false,note='';
+  function cmp(){
+    var s=read(KEY)._compare||{};
+    return {ids:Array.isArray(s.ids)?s.ids:COMPARE.filter(function(c){return c.on;}).map(function(c){return c.id;}),rounds:[1,2,3].indexOf(s.rounds)>=0?s.rounds:1};
+  }
+  function setCmp(p){var a=read(KEY);a._compare=Object.assign(cmp(),p);try{localStorage.setItem(KEY,JSON.stringify(a));}catch(e){}paintCompare();}
+  function paintCompare(){
+    var c=document.getElementById('compareCard'),k=selected(),rc=document.getElementById('recipeCard');
+    if(!k||!rc){if(c)c.remove();return;}
+    if(!c){c=document.createElement('div');c.className='card';c.id='compareCard';rc.parentNode.insertBefore(c,rc.nextSibling);}
+    var now=cmp(),items=COMPARE.filter(function(i){return now.ids.indexOf(i.id)>=0;}),total=items.length*now.rounds;
+    c.innerHTML='<h2>比較テスト</h2>';
+    COMPARE.forEach(function(i){
+      var l=document.createElement('label');l.style.cssText='display:flex;align-items:center;gap:12px;min-height:44px;margin:0;font-size:15px;cursor:pointer';
+      var b=document.createElement('input');b.type='checkbox';b.dataset.cmp=i.id;b.checked=now.ids.indexOf(i.id)>=0;b.disabled=busy;b.style.cssText='width:22px;height:22px;flex:none;margin:0';
+      b.onchange=function(){var ids=cmp().ids.filter(function(x){return x!==i.id;});if(b.checked)ids.push(i.id);setCmp({ids:ids});};
+      l.appendChild(b);l.appendChild(document.createTextNode(i.label));c.appendChild(l);
+    });
+    c.appendChild(label('くり返し（回ごとにシードを変える）'));
+    c.appendChild(seg([['1','1回'],['2','2回'],['3','3回']],String(now.rounds),function(v){if(!busy)setCmp({rounds:Number(v)});}));
+    var g=document.createElement('button');g.type='button';g.id='compareRun';g.className='primary';g.style.cssText='width:100%;margin-top:14px';
+    g.disabled=busy||!total;g.textContent=busy?'送信中…':'比較を生成（'+total+'本）';g.onclick=run;c.appendChild(g);
+    var n=document.createElement('div');n.className='small';n.style.marginTop='10px';
+    n.textContent=note||'画像・プロンプト・LoRA・秒数・解像度は上の設定を全部に使います。同じ回の中ではシードも同じです。Veda は参照0%・最初の1ステップは全計算。長尺は使いません。';
+    c.appendChild(n);
+  }
+  async function run(){
+    if(busy)return;
+    var k=selected(),now=cmp(),items=COMPARE.filter(function(i){return now.ids.indexOf(i.id)>=0;}),r=k&&models[k].recipe,sent=0,total=items.length*now.rounds,appSeed=window.randomSeed;
+    var gen=document.getElementById('gen');
+    try{
+      if(state.mode!=='i2v')throw new Error('「画像から動画」に切り替えてください。');
+      busy=true;note='';if(gen)gen.disabled=true;paintCompare();
+      for(var n=0;n<now.rounds;n++){
+        var seed=appSeed();
+        for(var j=0;j<items.length;j++){
+          var i=items[j],name=i.label+(now.rounds>1?'・'+(n+1)+'回目':'');
+          forced={id:i.id,label:name,file:i.file+(now.rounds>1?'-'+(n+1):''),preset:r.presets.find(function(p){return p.id===i.preset;}),sampler:i.sampler,veda:i.veda,seed:seed};
+          // The seed text also carries the setting: history shows it, and resend-guard.js needs it to differ for every submission.
+          window.randomSeed=function(){return seed+'（'+name+'）';};
+          var q=await buildAndQueue(),job=state.jobs.get(q.prompt_id);sent++;
+          if(job){job.title+='【'+name+'】';var t=job.card&&job.card.querySelector('b');if(t)t.textContent=job.title;}
+        }
+      }
+      note=total+'本を順番待ちに入れました。履歴の名前に設定が付きます。';
+    }catch(e){
+      note=(sent?sent+'本は送信済み。残りは止めました: ':'始められませんでした: ')+(e&&e.message||e);
+      var d=document.createElement('div');d.className='notice danger';d.textContent='比較テスト: '+note;var qu=document.getElementById('queue');if(qu)qu.prepend(d);
+    }
+    forced=null;window.randomSeed=appSeed;busy=false;if(gen)gen.disabled=false;paintCompare();
+  }
+
   document.addEventListener('click',function(e){var t=e.target;if(t&&t.closest&&(t.closest('#erosPanel')||t.closest('#erosPill')||t.closest('.nav')))setTimeout(load,300);});
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')load();});
   // The card appears by itself after a machine is connected.
