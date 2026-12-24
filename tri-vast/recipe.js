@@ -41,6 +41,19 @@
     wf[sch[0]]={class_type:'BetaSamplingScheduler',inputs:{model:wf[sch[0]].inputs.model,steps:c.preset.steps,alpha:r.beta_schedule.alpha,beta:r.beta_schedule.beta},_meta:{title:'Schedule ('+k+')'}};
     return wf;
   }
+  // File name tag, read from the workflow that is really sent: 4Euler, 8Euler, 4LoRA-LCM, 4Euler-Veda70, 4LoRA-LCM-DMAD0.5 ...
+  // DMAD / PDMD strengths are added only when they differ from the recipe's own values.
+  function fileTag(g){
+    var one=function(t){return Object.values(g).find(function(v){return v&&v.class_type===t;});};
+    var sch=one('BetaSamplingScheduler'),smp=one('KSamplerSelect'),veda=one('VedaSparseAttention'),k=selected();
+    if(!sch||!smp||!k)return '';
+    var name={euler:'Euler',lcm:'LCM'}[smp.inputs.sampler_name]||smp.inputs.sampler_name,extra='',lora=false;
+    models[k].recipe.presets.forEach(function(p){(p.loras||[]).forEach(function(l){
+      var n=g['recipe_lora_'+l.key];if(!n)return;lora=true;
+      if(n.inputs.strength_model!==l.strength&&extra.indexOf(l.label)<0)extra+='-'+l.label+n.inputs.strength_model;
+    });});
+    return sch.inputs.steps+(lora?'LoRA-':'')+name+extra+(veda?'-Veda'+parseInt(veda.inputs.generated_sparsity,10):'');
+  }
   window.fetch=async function(input,init){
     var url=typeof input==='string'?input:(input&&input.url)||'';
     if(/\/h3-mobile\/api\/workflow\/i2v(?:[?#]|$)/.test(url)){
@@ -65,10 +78,10 @@
       try{b=JSON.parse(init.body);x=b.extra_data&&b.extra_data.h3_mobile;}catch(e){}
       var n=b&&Object.values(b.prompt||{}).find(function(v){return v&&v.class_type==='BetaSamplingScheduler';});
       if(n&&x)x.steps=n.inputs.steps; // shown in the history card ("8 steps")
+      if(n&&b.prompt['92']){var tag=fileTag(b.prompt);if(tag)b.prompt['92'].inputs.filename_prefix+='_'+tag+(forced&&forced.round?'-'+forced.round+'回目':'');}
       if(forced){
         if(!n||!x||!b.prompt['105:15']||!b.prompt['92'])throw new Error('比較テストの設定を入れられませんでした。');
         b.prompt['105:15'].inputs.noise_seed=forced.seed;
-        b.prompt['92'].inputs.filename_prefix+='_'+forced.file;
         x.title=(x.title||'無題')+'【'+forced.label+'】';x.compare={id:forced.id,seed:forced.seed};
         if(isLong){url=url.replace(/\/h3-mobile\/api\/long\/run.*$/,'/prompt');input=url;b={prompt:b.prompt,extra_data:b.extra_data};} // always one clip
       }
@@ -108,11 +121,11 @@
   // ---- Comparison: queue the ticked settings one after another with the same image, prompt, LoRA, length and seed ----
   // To add a setting to compare, add a line here. preset = id of a recipe preset, veda = sparsity % (0 = OFF).
   var COMPARE=[
-    {id:'e4',label:'4 Euler',file:'4Euler',preset:'4',sampler:'euler',veda:0,on:true},
-    {id:'l4',label:'4＋LoRA LCM',file:'4LoRA-LCM',preset:'4lora',sampler:'lcm',veda:0,on:true},
-    {id:'e4v',label:'4 Euler Veda70%',file:'4Euler-Veda70',preset:'4',sampler:'euler',veda:70,on:true},
-    {id:'l4v',label:'4＋LoRA LCM Veda70%',file:'4LoRA-LCM-Veda70',preset:'4lora',sampler:'lcm',veda:70,on:true},
-    {id:'e8',label:'8 Euler',file:'8Euler',preset:'8',sampler:'euler',veda:0,on:false}
+    {id:'e4',label:'4 Euler',preset:'4',sampler:'euler',veda:0,on:true},
+    {id:'l4',label:'4＋LoRA LCM',preset:'4lora',sampler:'lcm',veda:0,on:true},
+    {id:'e4v',label:'4 Euler Veda70%',preset:'4',sampler:'euler',veda:70,on:true},
+    {id:'l4v',label:'4＋LoRA LCM Veda70%',preset:'4lora',sampler:'lcm',veda:70,on:true},
+    {id:'e8',label:'8 Euler',preset:'8',sampler:'euler',veda:0,on:false}
   ];
   var busy=false,note='';
   function cmp(){
@@ -151,7 +164,7 @@
         var seed=appSeed();
         for(var j=0;j<items.length;j++){
           var i=items[j],name=i.label+(now.rounds>1?'・'+(n+1)+'回目':'');
-          forced={id:i.id,label:name,file:i.file+(now.rounds>1?'-'+(n+1):''),preset:r.presets.find(function(p){return p.id===i.preset;}),sampler:i.sampler,veda:i.veda,seed:seed};
+          forced={id:i.id,label:name,round:now.rounds>1?n+1:0,preset:r.presets.find(function(p){return p.id===i.preset;}),sampler:i.sampler,veda:i.veda,seed:seed};
           // The seed text also carries the setting: history shows it, and resend-guard.js needs it to differ for every submission.
           window.randomSeed=function(){return seed+'（'+name+'）';};
           var q=await buildAndQueue(),job=state.jobs.get(q.prompt_id);sent++;
