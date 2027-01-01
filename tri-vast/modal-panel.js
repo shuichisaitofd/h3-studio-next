@@ -1,7 +1,7 @@
 /* Modal の GPU を、このページから起動・停止・接続する(TriPrism テスト版を公開したアカウントだけ)。 */
 (function(){
   if(window.__h3ModalPanel)return;window.__h3ModalPanel=true;
-  const ACCOUNTS=['saitopod25','shu-saito25','shuichisaitofd'];
+  const ACCOUNTS=['saitopod25','shu-saito25','shuichisaitofd','flexstartgap1'];
   const base=a=>'https://'+a+'--h3-modal-tri-web.us-east.modal.run';
   const L={stopped:'停止中',starting:'起動中',ready:'動いています',crashed:'エラーで停止'};
   const page=document.querySelector('.page[data-page="create"]');if(!page)return;
